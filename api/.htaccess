@@ -1,0 +1,14 @@
+# Beds2Bytes API: send every request that isn't a real file to index.php.
+# RewriteBase must be the URL path of this folder (needed under ~userdir).
+RewriteEngine On
+RewriteBase /~bistromd/b2b/api/
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+
+# Only index.php and uploaded images are meant to be reached directly
+<FilesMatch "^(config|config\.example|admins|admins\.example)\.php$">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes

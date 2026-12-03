@@ -1,0 +1,462 @@
+body {
+    background-color: #949494;
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+}
+
+canvas {
+    display: block;
+    width: auto;
+    height: inherit;
+}
+
+.popup {
+    display: none;
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    border-radius: 10px;
+    background: #121212;
+    z-index: 9;
+    color: white;
+    height: 75vh;
+    width: 60vw;
+}
+
+#popup-top>h2 {
+    margin-top: 10px;
+    margin-left: 10px;
+    font-size: 2rem;
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+}
+
+#popup-top>img {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    height: 40px;
+}
+
+#popup-top>img:hover {
+    cursor: pointer;
+}
+
+#popup-content-image {
+    display: grid;
+}
+
+#popup-content {
+    height: 80%;
+}
+
+#popup-content-report {
+    display: flex;
+    flex-direction: column;
+    height: 110%;
+    overflow-y: scroll;
+}
+
+.report-tile {
+    background: #1E1E1E;
+    margin: 20px;
+    border-radius: 5px;
+}
+
+.report-title {
+    margin-left: 20px;
+}
+
+.report-text {
+    margin-left: 20px;
+    margin-right: 20px;
+    margin-top: 0;
+    font-size: 18px;
+    font-family: 'Courier New', Courier, monospace;
+}
+
+#popup-content-user {
+    display: grid;
+    grid-template-columns: 1.4fr 0.6fr;
+    height: 100%;
+}
+
+#patient-text-area {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#patient-text {
+    width: 35vw;
+    max-height: 40vh;
+    overflow-y: scroll;
+    font-size: 18px;
+    font-family: 'Courier New', Courier, monospace;
+    background: #1E1E1E;
+    padding: 20px;
+    border-radius: 5px;
+}
+
+#patient-info {
+    display: flex;
+    flex-direction: column;
+    align-items: left;
+    justify-content: center;
+    grid-template-rows: max-content;
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+}
+
+#patient-info>img {
+    height: 50px;
+    width: 50px;
+}
+
+#patient-info>h3 {
+    margin-top: 10px;
+    margin-bottom: 0px;
+    font-size: 25px;
+}
+
+#patient-info>p {
+    margin-top: 0px;
+    font-size: 18px;
+}
+
+#ai-notice-text {
+    position: absolute;
+    bottom: 5px;
+    left: 10px;
+    font-size: 12px;
+    opacity: 70%;
+}
+
+#ai-notice-text>a {
+    color: white;
+}
+
+#image-upload {
+    display: grid;
+    justify-content: center;
+    text-align: left;
+}
+
+#image-gallery {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 58vh;
+}
+
+#displayed-image {
+    width: 30vw;
+    height: auto;
+    cursor: pointer;
+}
+
+#image-overlay-div {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    cursor: grab;
+}
+
+#image-overlay-div>img {
+    max-width: 90%;
+    max-width: 90%;
+    height: 90vh;
+}
+
+.arrow {
+    height: 50px;
+    margin: 20px;
+}
+
+.arrow:hover {
+    cursor: pointer;
+}
+
+#backward-arrow {
+    rotate: 180deg;
+}
+
+.dashboard {
+    height: 98vh;
+    display: grid;
+    grid-template-rows: 1.6fr 0.4fr;
+    gap: 4px;
+    overflow: hidden;
+}
+
+.dash-top {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: 1.2fr 1.2fr 0.6fr;
+    grid-auto-rows: minmax(120px, auto);
+    grid-template-areas:
+        "journal journal ekg"
+        "journal journal hr"
+        "journal journal spo2"
+}
+
+.dash-bottom {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: 1.2fr 0.9fr 0.9fr;
+    grid-template-rows: 1fr;
+    grid-template-areas:
+        "nibp glucose temp";
+}
+
+.journal {
+    grid-area: journal;
+}
+
+.ekg {
+    grid-area: ekg;
+}
+
+.hr {
+    grid-area: hr;
+}
+
+.spo2 {
+    grid-area: spo2;
+}
+
+.nibp {
+    grid-area: nibp;
+}
+
+.glucose {
+    grid-area: glucose;
+}
+
+.temp {
+    grid-area: temp;
+}
+
+.journal {
+    position: relative;
+    padding: 20px;
+    background: #000;
+    overflow: hidden;
+    color: white;
+    border-radius: 5px;
+}
+
+.journal>textarea {
+    resize: none;
+    height: 90%;
+    width: 100%;
+    background-color: #000;
+    border: 0px;
+    color: white;
+    font-family: 'Times New Roman', Times, serif;
+    font-size: clamp(1rem, 1.2vw, 1.125rem);
+}
+
+.journal>img {
+    position: absolute;
+    top: 10px;
+    height: 50px;
+}
+
+.journal>#user_icon {
+    right: 10px;
+}
+
+.journal>#report_icon {
+    right: 70px;
+}
+
+.journal>#picture_icon {
+    right: 130px;
+}
+
+.journal>#call_icon {
+    right: 190px;
+}
+
+.journal>img:hover {
+    cursor: pointer;
+}
+
+.panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    background: #444;
+    border-radius: 5px;
+}
+
+.panel h3 {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    font-size: 1.5rem;
+    margin-top: 0px;
+    margin-bottom: 10px;
+    font-family: 'Courier New', Courier, monospace;
+}
+
+.panel input {
+    width: 60%;
+    text-align: center;
+    border: 0;
+    font-size: clamp(3rem, 5vw, 6rem);
+    font-weight: bold;
+    font-family: Verdana, Geneva, Tahoma, sans-serif
+}
+
+.panel input[readonly] {
+    border: none;
+    background: transparent;
+    pointer-events: none;
+    font-size: clamp(3rem, 5vw, 6rem);
+    text-align: center;
+    -moz-appearance: textfield;
+}
+
+.nibp {
+    display: flex;
+    flex-direction: row;
+}
+
+.nibp>p {
+    font-size: 6rem;
+    margin: 0;
+}
+
+h2 {
+    margin-top: 10px;
+    margin-bottom: 10px;
+}
+
+#journal-top {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+#journal-dropdown {
+    background-color: black;
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    font-size: clamp(1rem, 1.2vw, 1.4rem);
+    font-family: Verdana, Geneva, Tahoma, sans-serif;
+}
+
+#journal-dropdown:focus {
+    outline: none;
+}
+
+.button {
+    background-color: black;
+    color: white;
+    border: 2px solid white;
+    border-radius: 15px;
+    opacity: 50%;
+}
+
+.button:hover {
+    opacity: 100%;
+    cursor: pointer;
+}
+
+.icon-btn {
+    opacity: 50%;
+}
+
+.icon-btn:hover {
+    opacity: 100%;
+}
+
+.ekg {
+    background: #000;
+    color: #00ff00;
+}
+
+.hr {
+    background: #000;
+    color: #ff8800;
+}
+
+.spo2 {
+    background: #000;
+    color: #e2e200;
+}
+
+.nibp {
+    background: #000;
+    color: #bb0000;
+}
+
+.glucose {
+    background: #000;
+    color: #b44289;
+}
+
+.temp {
+    background: #000;
+    color: #b7ff00;
+}
+.empty-state {
+    color: #666;
+    font-style: italic;
+    padding: 1rem 0;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Keep line breaks of case texts */
+.report-text,
+#patient-text {
+    white-space: pre-line;
+}
+
+/* Toolbar: keep clear of the icon buttons in the top right corner, wrap when narrow */
+.journal {
+    display: flex;
+    flex-direction: column;
+}
+
+.journal>textarea {
+    flex: 1;
+    min-height: 0;
+}
+
+#journal-top {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 8px;
+    padding-right: 250px;
+}
+
+#journal-top .button {
+    font-size: 0.8rem;
+    padding: 6px 10px;
+}
+
+#journal-top a.button {
+    color: white;
+    text-decoration: none;
+}
+
+#journal-status {
+    flex-basis: 100%;
+    min-height: 1.2em;
+    font-size: 0.9rem;
+    color: #ccc;
+}
+
+#journal[readonly] {
+    cursor: pointer;
+}

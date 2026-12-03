@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Virtual Ward</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <main class="card">
+        <div id="simulations-top">
+            <h1 id="title">Simulations</h1>
+            <button type="button" id="back-btn" hidden>Back</button>
+            <button type="button" id="create-case-btn" class="primary" hidden>Create case</button>
+            <button type="button" id="create-simulation-btn" class="primary" hidden>Create simulation</button>
+        </div>
+        <p id="whoami"></p>
+        <p id="message" role="status"></p>
+
+        <!-- Simulations (start view) or cases (when creating a simulation) -->
+        <div id="list"></div>
+
+        <form id="case-form" hidden>
+            <label for="case-name">Case name</label>
+            <input id="case-name" type="text" required maxlength="255" placeholder="A name for the case">
+
+            <label for="patient-name">Patient name</label>
+            <input id="patient-name" type="text" maxlength="255" placeholder="The patient's name">
+
+            <label for="patient-id">Patient ID</label>
+            <input id="patient-id" type="text" maxlength="64" placeholder="The patient's ID">
+
+            <label for="base-problem">Medical diagnosis</label>
+            <input id="base-problem" type="text" placeholder="What is wrong with the patient">
+
+            <label for="start-point">Current status / anamnesis</label>
+            <textarea id="start-point" placeholder="How the case starts"></textarea>
+
+            <label for="medication-list">Medication list</label>
+            <textarea id="medication-list" placeholder="What medication the patient has"></textarea>
+
+            <label for="lab-samples">Lab samples</label>
+            <textarea id="lab-samples" placeholder="Lab results"></textarea>
+
+            <div id="base-values">
+                <div class="values">
+                    <label for="bt">Temp (°C)</label>
+                    <input id="bt" type="number" value="37.2" step="0.1">
+                </div>
+                <div class="values">
+                    <label for="hr">Heart rate</label>
+                    <input id="hr" type="number" value="94">
+                </div>
+                <div class="values">
+                    <label for="gluc">Glucose (mmol/L)</label>
+                    <input id="gluc" type="number" value="6.3" step="0.1">
+                </div>
+                <div class="values">
+                    <label for="spo2">SpO2 (%)</label>
+                    <input id="spo2" type="number" value="94">
+                </div>
+                <div class="values">
+                    <label for="nibp_high">BP (systolic)</label>
+                    <input id="nibp_high" type="number" value="144">
+                </div>
+                <div class="values">
+                    <label for="nibp_low">BP (diastolic)</label>
+                    <input id="nibp_low" type="number" value="82">
+                </div>
+            </div>
+
+            <label for="ai-summary">Patient summary (shown on the dashboard)</label>
+            <textarea id="ai-summary" placeholder="A summary of the case"></textarea>
+
+            <label for="learning-goals">Learning goals</label>
+            <textarea id="learning-goals" placeholder="Learning goals for students"></textarea>
+
+            <button type="submit" class="primary" id="case-submit">Create case</button>
+            <button type="button" class="cancel">Cancel</button>
+        </form>
+
+        <form id="simulation-form" hidden>
+            <div id="case-information"></div>
+            <label for="sim-name">Simulation name</label>
+            <input id="sim-name" type="text" required maxlength="255" placeholder="A name for the simulation">
+
+            <label for="sim-passphrase">Passphrase</label>
+            <input id="sim-passphrase" type="text" maxlength="255"
+                placeholder="Students need this the first time they open the simulation">
+
+            <button type="submit" class="primary" id="simulation-submit">Create simulation</button>
+            <button type="button" class="cancel">Cancel</button>
+        </form>
+    </main>
+
+    <dialog id="join-dialog">
+        <form method="dialog">
+            <p id="join-title"></p>
+            <input type="password" id="join-passphrase" autocomplete="off" placeholder="Passphrase">
+            <p id="join-error" class="error"></p>
+            <button type="submit" class="primary" value="join">Join</button>
+            <button type="button" class="cancel-dialog">Cancel</button>
+        </form>
+    </dialog>
+
+    <dialog id="confirm-dialog">
+        <form method="dialog">
+            <p id="confirm-text"></p>
+            <button type="submit" class="danger" value="ok">Delete</button>
+            <button type="button" class="cancel-dialog">Cancel</button>
+        </form>
+    </dialog>
+
+    <script src="../common.js"></script>
+    <script src="main.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,8 @@
+# Uploaded images only: never run scripts or list folders here.
+Options -Indexes -ExecCGI
+<FilesMatch "\.(?i:png|jpe?g|gif|webp)$">
+    Require all granted
+</FilesMatch>
+<FilesMatch "^(?!.*\.(?i:png|jpe?g|gif|webp)$)">
+    Require all denied
+</FilesMatch>
