@@ -10,8 +10,8 @@ uvicorn[standard]
 # Database ORM
 sqlalchemy
 
-# PostgreSQL database adapter
-psycopg2-binary
+# MariaDB database driver
+pymysql
 
 # Environment variable management
 python-dotenv

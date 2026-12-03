@@ -1,6 +1,11 @@
 from typing import Dict, Any, Optional
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, HTTPException
 from .auth import verify_jwt_token_ws  # expects a raw token string
+from ..database.database import SessionLocal
+from ..security.roles import is_staff, get_accessible_sim
+
+# Students may only send journal updates, the vital sign gauges are controlled by teachers/admins
+STUDENT_ALLOWED_IDS = {"journal"}
 
 router = APIRouter()
 
@@ -76,7 +81,6 @@ class RoomManager:
                 continue
 
             try:
-                print("DATA: \n", data)
                 await ws.send_json(data)
             except Exception as e:
                 print(f"Failed to send to {uid} in room {room_id}: {e}")
@@ -103,7 +107,20 @@ async def websocket_endpoint(
     try:
         payload = verify_jwt_token_ws(token)  # must take raw string token
         user_id = payload["sub"]
+
+        # Room = simulation id. Students must have joined the simulation with its passphrase
+        db = SessionLocal()
+        try:
+            get_accessible_sim(db, user_id, int(room))
+            staff = is_staff(db, user_id)
+        finally:
+            db.close()
+        room = str(int(room))
         print(f"WS auth OK for user={user_id}, room={room}")
+    except ValueError:
+        print(f"WS invalid room: {room}")
+        await websocket.close(code=1008)
+        return
     except HTTPException as e:
         print(f"WS auth failed: {e.status_code} {e.detail}")
         await websocket.close(code=1008)
@@ -118,6 +135,10 @@ async def websocket_endpoint(
     try:
         while True:
             data = await websocket.receive_json()
+            if not staff:
+                msg_payload = data.get("payload") if isinstance(data, dict) else None
+                if not isinstance(msg_payload, dict) or msg_payload.get("id") not in STUDENT_ALLOWED_IDS:
+                    continue  # Ignore gauge changes etc. from students
             await manager.handle_message(room, user_id, data)
     except WebSocketDisconnect:
         manager.disconnect(websocket, room, user_id)

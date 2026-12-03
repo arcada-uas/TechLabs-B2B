@@ -2,12 +2,14 @@ from fastapi import FastAPI, HTTPException, Depends, APIRouter, status, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
-from database.database import SessionLocal
-from database.users_database import UserItem
-from security.verify import verify_jwt_token  # Import the verify_jwt_token function
-from security.create_token import create_access_token
+from sqlalchemy.exc import IntegrityError
+from ..database.database import SessionLocal
+from ..database.users_database import UserItem
+from ..security.verify import verify_jwt_token  # Import the verify_jwt_token function
+from ..security.create_token import create_access_token
 from passlib.context import CryptContext
-from constants import RoleEnum
+from ..constants import RoleEnum
+from ..security.roles import require_staff
 from typing import Optional
 
 # Split the endpoints into public and private, eg you have to be able to login and register without authorization
@@ -46,13 +48,13 @@ class UserCreate(BaseModel):
     username: str = Field(..., example="your_name")
     email: EmailStr = Field(..., example="your_email")
     password: str = Field(..., example="something_clever")
-    role: RoleEnum = Field(..., example="student")
 
 # Register new users endpoint
 @public_router.post("/", status_code=status.HTTP_201_CREATED)
 async def register_user(user: UserCreate, db: Session = Depends(get_db)):
     """
-    Register a user within the service. 
+    Register a user within the service. New users are always students,
+    a teacher or admin can change the role afterwards (PATCH /users/{user_id}/role).
     """
     # Check if email already exists
     existing_user = db.query(UserItem).filter(UserItem.email == user.email).first()
@@ -77,7 +79,7 @@ async def register_user(user: UserCreate, db: Session = Depends(get_db)):
         username=user.username,
         email=user.email,
         password=hashed_pw,
-        role=user.role
+        role=RoleEnum.student
     )
 
     db.add(new_user)
@@ -154,9 +156,14 @@ async def update_current_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
+    if updates.email and db.query(UserItem).filter(UserItem.email == updates.email, UserItem.id != user_id).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already registered")
+
+    if updates.username and db.query(UserItem).filter(UserItem.username == updates.username, UserItem.id != user_id).first():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Username already taken")
+
     if updates.password:
         updates.password = pwd_context.hash(updates.password)
-        print(updates.password)
 
     for key, value in updates.model_dump(exclude_unset=True).items():
         setattr(user, key, value)
@@ -170,8 +177,7 @@ async def update_current_user(
             "id": user.id,
             "username": user.username,
             "email": user.email,
-            "role": user.role,
-            "temp": user.password
+            "role": user.role
         }
     }
 
@@ -194,13 +200,42 @@ async def delete_user(db: Session = Depends(get_db), payload: dict = Depends(ver
         )
     
     db.delete(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="User has cases that other users' simulations still use, delete those simulations first"
+        )
 
     return {'message': f'User: {user_id} removed'}
 
+class RoleUpdate(BaseModel):
+    role: RoleEnum = Field(..., example="teacher")
+
+# Change another user's role, teachers and admins only
+@protected_router.patch("/{user_id}/role", status_code=status.HTTP_200_OK)
+async def update_user_role(
+    user_id: int,
+    data: RoleUpdate,
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_staff)
+):
+    """Set a user's role (student, teacher or admin). Only teachers and admins can do this."""
+    user = db.query(UserItem).filter(UserItem.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    user.role = data.role
+    db.commit()
+
+    return {"id": user.id, "username": user.username, "email": user.email, "role": user.role}
+
 # Get all users
 @protected_router.get("/all", status_code=status.HTTP_200_OK)
-async def get_all_users(db: Session = Depends(get_db)):
+async def get_all_users(db: Session = Depends(get_db), _: dict = Depends(require_staff)):
+    """List all users. Teachers and admins only."""
     users = db.query(UserItem).all()
 
     if not users:
@@ -212,8 +247,7 @@ async def get_all_users(db: Session = Depends(get_db)):
             "id": user.id,
             "username": user.username,
             "email": user.email,
-            "role": user.role,
-            "password": user.password
+            "role": user.role
         })
     
     return user_response

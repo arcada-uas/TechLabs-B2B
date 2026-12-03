@@ -1,10 +1,16 @@
 from fastapi import FastAPI, HTTPException, Depends, APIRouter, status, Header
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from database.database import SessionLocal
-from database.simulation_database import SimulationItem
-from security.verify import verify_jwt_token  # Import the verify_jwt_token function
-from security.create_token import create_access_token
+from ..database.database import SessionLocal
+from ..database.simulation_database import SimulationItem
+from ..database.cases_database import CaseItem
+from ..security.verify import verify_jwt_token  # Import the verify_jwt_token function
+from ..security.create_token import create_access_token
+from ..security.roles import require_staff, is_staff, get_accessible_sim
+from ..database.participants_database import SimulationParticipant
+from ..config import UPLOAD_DIR
+import secrets
+import shutil
 from pydantic import BaseModel, EmailStr, Field
 from typing import Optional
 
@@ -30,13 +36,25 @@ async def root():
 # Get all active simulations
 @router.get("/", status_code=status.HTTP_200_OK)
 async def get_all_active_sims(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    payload: dict = Depends(verify_jwt_token)
 ):
-    """Get all active Simulations."""
+    """
+    Get all active Simulations.
+    'joined' tells whether the user can open it: always true for teachers/admins,
+    for students only after joining with the passphrase.
+    """
     active_sims = db.query(SimulationItem).filter(SimulationItem.state == True).all()
 
     if not active_sims:
         return { "message": "No active simulations found" }
+
+    user_id = int(payload.get('sub'))
+    staff = is_staff(db, user_id)
+    joined_ids = {
+        p.simulation_id for p in
+        db.query(SimulationParticipant).filter(SimulationParticipant.user_id == user_id).all()
+    }
     
     return [
         {
@@ -48,7 +66,8 @@ async def get_all_active_sims(
             "ergo_notes": sim.ergo_notes,
             "phys_notes": sim.phys_notes,
             "state": sim.state,
-            "case": sim.case
+            "case": sim.case,
+            "joined": staff or sim.id in joined_ids
         }
         for sim in active_sims
     ]
@@ -91,17 +110,13 @@ async def get_user_simulations(
 @router.get("/{sim_id}", status_code=status.HTTP_200_OK)
 async def get_single_sim(
     sim_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    payload: dict = Depends(verify_jwt_token)
 ):
-    """Get single simulation for id"""
-    sim = db.query(SimulationItem).filter(SimulationItem.id == sim_id).first()
+    """Get single simulation for id. Students must have joined it first."""
+    sim = get_accessible_sim(db, payload.get('sub'), sim_id)
 
-    if not sim:
-        raise HTTPException(status_code=404, detail="Simulation not found")
-
-    #return simulation
-
-    return {
+    response = {
             "id": sim.id,
             "user_id": sim.user_id,
             "case_id": sim.case_id,
@@ -112,6 +127,45 @@ async def get_single_sim(
             "state": sim.state,
             "case": sim.case
         }
+
+    # Only teachers/admins get to see the passphrase
+    if is_staff(db, payload.get('sub')):
+        response["passphrase"] = sim.passphrase
+
+    return response
+
+class JoinRequest(BaseModel):
+    passphrase: str
+
+# Join a simulation (students)
+@router.post("/{sim_id}/join", status_code=status.HTTP_200_OK)
+async def join_simulation(
+    sim_id: int,
+    data: JoinRequest,
+    db: Session = Depends(get_db),
+    payload: dict = Depends(verify_jwt_token)
+):
+    """Join a simulation with its passphrase. Needed once per student, teachers/admins don't need to join."""
+    sim = db.query(SimulationItem).filter(SimulationItem.id == sim_id).first()
+    if not sim or not sim.state:
+        raise HTTPException(status_code=404, detail="Simulation not found or not active")
+
+    user_id = int(payload.get('sub'))
+    if is_staff(db, user_id):
+        return {"message": "Teachers and admins don't need to join", "simulation_id": sim_id}
+
+    if not secrets.compare_digest(data.passphrase.encode(), sim.passphrase.encode()):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Wrong passphrase")
+
+    already = db.query(SimulationParticipant).filter(
+        SimulationParticipant.simulation_id == sim_id,
+        SimulationParticipant.user_id == user_id,
+    ).first()
+    if not already:
+        db.add(SimulationParticipant(simulation_id=sim_id, user_id=user_id))
+        db.commit()
+
+    return {"message": f"Joined simulation {sim.name}", "simulation_id": sim_id}
 
 class SimulationCreate(BaseModel):
     case_id: int
@@ -127,9 +181,15 @@ class SimulationCreate(BaseModel):
 async def create_simulation(
     data: SimulationCreate,
     db: Session = Depends(get_db),
-    payload: dict = Depends(verify_jwt_token)
+    payload: dict = Depends(require_staff)
 ):
     """Create a simulation"""
+
+    case = db.query(CaseItem).filter(CaseItem.id == data.case_id).first()
+
+    if not case:
+        raise HTTPException(status_code=404, detail="Case doesn't exist, not creating simulation")
+
     user_id = payload.get('sub')
     new_sim = SimulationItem(
         user_id = user_id,
@@ -157,6 +217,7 @@ async def update_sim(
     sim_id: int,
     updates: SimUpdate,
     db: Session = Depends(get_db),
+    _: dict = Depends(require_staff)
 ):
     """Update the sim, mostly meant for deactivating it"""
     sim = db.query(SimulationItem).filter(SimulationItem.id == sim_id).first()
@@ -189,10 +250,9 @@ async def update_sim(
 async def delete_sim(
     sim_id: int,
     db: Session = Depends(get_db),
-    #payload: dict = Depends(get_db)
+    _: dict = Depends(require_staff)
 ):
-    """Delete a simulation"""
-    #user_id = int(payload.get('sub'))
+    """Delete a simulation and its uploaded images"""
     sim = db.query(SimulationItem).filter(SimulationItem.id == sim_id).first()
 
     if not sim:
@@ -200,5 +260,8 @@ async def delete_sim(
     
     db.delete(sim)
     db.commit()
+
+    # Images are stored on disk per simulation id
+    shutil.rmtree(UPLOAD_DIR / str(sim_id), ignore_errors=True)
 
     return {"message": f"Simulation {sim.name} removed"}

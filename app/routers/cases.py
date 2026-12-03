@@ -1,10 +1,12 @@
 from fastapi import FastAPI, HTTPException, Depends, APIRouter, status, Header
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
-from database.database import SessionLocal
-from database.cases_database import CaseItem
-from security.verify import verify_jwt_token  # Import the verify_jwt_token function
-from security.create_token import create_access_token
+from ..database.database import SessionLocal
+from ..database.cases_database import CaseItem
+from ..database.simulation_database import SimulationItem
+from ..security.verify import verify_jwt_token  # Import the verify_jwt_token function
+from ..security.roles import require_staff
+from ..security.create_token import create_access_token
 from pydantic import BaseModel, EmailStr, Field
 from typing import Optional, Dict, Any
 
@@ -82,7 +84,7 @@ class CaseCreate(BaseModel):
 async def create_case(
     data: CaseCreate,
     db: Session = Depends(get_db),
-    payload: dict = Depends(verify_jwt_token)
+    payload: dict = Depends(require_staff)
 ):
     """
     Create a case to use for a simulation.
@@ -134,6 +136,7 @@ async def update_case(
     case_id: int,
     updates: CaseUpdate,
     db: Session = Depends(get_db),
+    _: dict = Depends(require_staff)
 ):  
     """
     Update a specific and existing case with the case ID.
@@ -175,7 +178,8 @@ async def update_case(
 @router.delete("/{case_id}", status_code=status.HTTP_200_OK)
 async def delete_case(
     case_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    _: dict = Depends(require_staff)
 ):
     """
     Delete a case.
@@ -188,7 +192,14 @@ async def delete_case(
 
     if not case:
         raise HTTPException(status_code=404, detail="Case not found")
-    
+
+    sim_count = db.query(SimulationItem).filter(SimulationItem.case_id == case_id).count()
+    if sim_count:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Case is used by {sim_count} simulation(s), delete those first"
+        )
+
     db.delete(case)
     db.commit()
 

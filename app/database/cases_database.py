@@ -1,20 +1,20 @@
-from sqlalchemy import create_engine, Column, Integer, String, Float, ForeignKey, Text, Boolean
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import create_engine, Column, Integer, String, Float, ForeignKey, Text, Boolean, JSON
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import sessionmaker, relationship
 from .database import Base
+from .mixins import TimestampMixin
 
 # Cases Item Model
-class CaseItem(Base):
+class CaseItem(TimestampMixin, Base):
     __tablename__ = "cases"
  
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
 
-    case_name = Column(String, nullable=False)
-    patient_name = Column(String, nullable=False)
-    patient_id = Column(String, nullable=False)
-    base_values = Column(MutableDict.as_mutable(JSONB), nullable=False, default=dict)
+    case_name = Column(String(255), nullable=False)
+    patient_name = Column(String(255), nullable=False)
+    patient_id = Column(String(255), nullable=False)
+    base_values = Column(MutableDict.as_mutable(JSON), nullable=False, default=dict)
     # Medical Diagnosis
     base_problem = Column(Text, nullable=False)
     learning_goals = Column(Text, nullable=False)
@@ -25,5 +25,5 @@ class CaseItem(Base):
     medication_list = Column(Text, nullable=False)
     lab_samples = Column(Text, nullable=False)
 
-    simulations = relationship("SimulationItem", back_populates="case")
-    user = relationship('UserItem', back_populates="cases")
+    simulations = relationship("SimulationItem", back_populates="case", passive_deletes="all")  # Leave it to the DB to block deleting a case in use
+    user = relationship('UserItem', back_populates="cases") 

@@ -1,14 +1,39 @@
-version: '3.8'
-
+# Local development: backend + MariaDB
 services:
   fastapi-app:
     build:
       context: .
     volumes:
-      # Mount the local app directory to the /code/app directory in the container    
+      # Mount the local app directory to the /code/app directory in the container
       - ./app:/code/app
     ports:
       - "8080:8080"
     environment:
       - PYTHONUNBUFFERED=1
-      - MODE
+      # Inside compose the database is reached by its service name
+      - DBURL=mariadb:3306
+    env_file:
+      - .env
+    depends_on:
+      mariadb:
+        condition: service_healthy
+
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      - MARIADB_DATABASE=${DBNAME}
+      - MARIADB_USER=${DBUSER}
+      - MARIADB_PASSWORD=${DBPW}
+      - MARIADB_RANDOM_ROOT_PASSWORD=1
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mariadb-data:
